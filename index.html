@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>线性代数计算器（五章）</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <script src="math.js"></script>
     <style>
         :root {
             --primary: #4a90e2;
@@ -147,9 +147,45 @@
             font-family: 'Consolas', monospace; white-space: pre-wrap;
             max-height: 400px; overflow-y: auto;
         }
-        
-        .matrix-row { display: flex; gap: 8px; margin-bottom: 8px; }
-        .matrix-row input { flex: 1; text-align: center; }
+
+        /* 第2章：四个运算按钮并排 */
+        .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+        .btn-row .btn { margin-top: 0; }
+
+        /* 结果也用矩阵格子显示，跟输入一样的外观 */
+        .result-title {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            font-size: 14px; font-weight: 600;
+            margin: 14px 0 8px 0; color: var(--text);
+        }
+        .matrix-cell {
+            flex: 1 1 0; min-width: 0;
+            padding: 6px 2px; font-size: 13px; text-align: center;
+            background: #ffffff; border: 2px solid var(--border);
+            border-radius: 12px; box-sizing: border-box;
+            font-family: 'Consolas', monospace;
+            color: #1e6b3a; font-weight: 600;
+        }
+        .result-note {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            font-size: 12px; color: #888; margin-top: 8px;
+        }
+
+        .matrix-row { display: flex; gap: 4px; margin-bottom: 8px; }
+        .matrix-row input.col-b { margin-left: 14px; }
+	.matrix-row input { 
+    		flex: 1 1 0; 
+    		min-width: 0; /* 关键：允许输入框在窄屏下收缩 */
+    		padding: 6px 2px; /* 减小内边距，让数字有更多显示空间 */
+   		font-size: 13px; /* 稍微缩小字体 */
+   		text-align: center; 
+	 }
+		#detMatrixContainer, #matAContainer, #matBContainer, 
+		#vecMatrixContainer, #eqMatrixContainer, #eigMatrixContainer,
+		#matResult {
+    		overflow-x: auto; /* 屏幕太窄时，允许左右滑动查看矩阵 */
+    		padding-bottom: 5px;
+	}
         .error { color: #e53e3e; }
         .success { color: #38a169; }
         
@@ -180,8 +216,8 @@
     <div class="tabs">
         <div class="tab active" onclick="switchTab(1)">第1章 行列式</div>
         <div class="tab" onclick="switchTab(2)">第2章 矩阵运算</div>
-        <div class="tab" onclick="switchTab(3)">第3章 向量组</div>
-        <div class="tab" onclick="switchTab(4)">第4章 线性方程组</div>
+        <div class="tab" onclick="switchTab(3)">第3章 初等变换与方程组</div>
+        <div class="tab" onclick="switchTab(4)">第4章 向量组</div>
         <div class="tab" onclick="switchTab(5)">第5章 特征值</div>
     </div>
 
@@ -194,8 +230,21 @@
             <button class="btn btn-sm" onclick="generateMatrix('det')" style="margin-left:10px;">生成矩阵</button>
         </div>
         <div id="detMatrixContainer"></div>
-        <button class="btn" onclick="calcDet()">计算行列式</button>
+        <div class="btn-row">
+            <button class="btn" onclick="calcDet()">计算行列式</button>
+            <button class="btn" onclick="calcDetTranspose()">转置行列式</button>
+        </div>
         <div id="detResult" class="result" style="display:none;"></div>
+
+        <hr style="margin: 25px 0; border: 0; border-top: 1px dashed #ccc;">
+
+        <h3>代数余子式</h3>
+        <div class="form-group">
+            <label>求第 <input type="number" id="cofRow" value="1" min="1" max="10" style="width:58px;"> 行、
+                第 <input type="number" id="cofCol" value="2" min="1" max="10" style="width:58px;"> 列的代数余子式</label>
+        </div>
+        <button class="btn" onclick="calcDetCofactor()">计算该余子式</button>
+        <div id="cofResult" class="result" style="display:none;"></div>
         
         <hr style="margin: 25px 0; border: 0; border-top: 1px dashed #ccc;">
         
@@ -212,18 +261,73 @@
     <div id="panel2" class="panel">
         <h3>矩阵运算</h3>
         <div class="form-group">
-            <label>矩阵阶数 n：</label>
-            <input type="number" id="matN" value="3" min="2" max="10">
+            <label>矩阵 A：行数 <input type="number" id="matARow" value="3" min="1" max="10" style="width:64px;">
+                列数 <input type="number" id="matACol" value="2" min="1" max="10" style="width:64px;"></label>
+            <label style="margin-top:8px;">矩阵 B：行数 <input type="number" id="matBRow" value="2" min="1" max="10" style="width:64px;">
+                列数 <input type="number" id="matBCol" value="3" min="1" max="10" style="width:64px;"></label>
             <button class="btn btn-sm" onclick="generateMatrix('mat')" style="margin-left:10px;">生成矩阵 A 和 B</button>
         </div>
         <div id="matAContainer" style="margin-top:10px;"><h4>矩阵 A</h4></div>
         <div id="matBContainer"><h4>矩阵 B</h4></div>
-        <button class="btn" onclick="calcMat()">计算 A+B, A-B, A×B, A的逆</button>
+        <div class="btn-row">
+            <button class="btn" onclick="calcMatAdd()">A + B</button>
+            <button class="btn" onclick="calcMatSub()">A − B</button>
+            <button class="btn" onclick="calcMatMul()">A × B</button>
+            <button class="btn" onclick="calcMatInv()">A 的逆</button>
+            <button class="btn" onclick="calcMatTranspose()">转置</button>
+            <button class="btn" onclick="calcMatAdjugate()">伴随矩阵</button>
+            <button class="btn" onclick="calcMatDiagonal()">对角矩阵</button>
+            <button class="btn" onclick="calcMatSymmetric()">对称矩阵</button>
+        </div>
         <div id="matResult" class="result" style="display:none;"></div>
+
+        <hr style="margin: 25px 0; border: 0; border-top: 1px dashed #ccc;">
+
+        <h3>线性方程组（矩阵形式）</h3>
+        <div class="form-group">
+            <label>方程个数 m：<input type="number" id="sysM" value="3" min="1" max="10" style="width:64px;">
+                未知数个数 n：<input type="number" id="sysN" value="3" min="1" max="10" style="width:64px;"></label>
+            <button class="btn btn-sm" onclick="generateMatrix('sys')" style="margin-left:10px;">生成系数</button>
+        </div>
+        <div id="sysContainer" style="margin-top:10px;"></div>
+        <div class="btn-row">
+            <button class="btn" onclick="calcSysExtract()">提取矩阵并判断</button>
+            <button class="btn" onclick="calcCramer()">克拉默法则</button>
+        </div>
+        <div id="sysResult" class="result" style="display:none;"></div>
     </div>
 
-    <!-- 第3章：向量组 -->
+    <!-- 第3章：矩阵的初等变换与线性方程组 -->
     <div id="panel3" class="panel">
+        <h3>矩阵的初等变换</h3>
+        <div class="form-group">
+            <label>矩阵行数 m：<input type="number" id="evM" value="3" min="1" max="10" style="width:64px;">
+                列数 n：<input type="number" id="evN" value="3" min="1" max="10" style="width:64px;"></label>
+            <button class="btn btn-sm" onclick="generateMatrix('ev')" style="margin-left:10px;">生成矩阵</button>
+        </div>
+        <div id="evContainer" style="margin-top:10px;"></div>
+        <div class="btn-row">
+            <button class="btn" onclick="calcUpperTriangular()">化为上三角</button>
+            <button class="btn" onclick="calcLowerTriangular()">化为下三角</button>
+            <button class="btn" onclick="calcEvRank()">矩阵的秩</button>
+        </div>
+        <div id="evResult" class="result" style="display:none;"></div>
+
+        <hr style="margin: 25px 0; border: 0; border-top: 1px dashed #ccc;">
+
+        <h3>线性方程组的解</h3>
+        <div class="form-group">
+            <label>方程个数 m：<input type="number" id="eqM" value="3" min="1" max="10" style="width:64px;">
+                未知数个数 n：<input type="number" id="eqN" value="3" min="1" max="10" style="width:64px;"></label>
+            <button class="btn btn-sm" onclick="generateMatrix('eq')" style="margin-left:10px;">生成增广矩阵</button>
+        </div>
+        <div id="eqMatrixContainer"></div>
+        <button class="btn" onclick="calcEq()">求解方程组</button>
+        <div id="eqResult" class="result" style="display:none;"></div>
+    </div>
+
+    <!-- 第4章：向量组 -->
+    <div id="panel4" class="panel">
         <h3>向量组线性相关性</h3>
         <div class="form-group">
             <label>向量个数 m（列数）：</label>
@@ -235,19 +339,6 @@
         <div id="vecMatrixContainer"></div>
         <button class="btn" onclick="calcVec()">判断线性相关性</button>
         <div id="vecResult" class="result" style="display:none;"></div>
-    </div>
-
-    <!-- 第4章：线性方程组 -->
-    <div id="panel4" class="panel">
-        <h3>线性方程组求解</h3>
-        <div class="form-group">
-            <label>未知数个数 n：</label>
-            <input type="number" id="eqN" value="3" min="2" max="10">
-            <button class="btn btn-sm" onclick="generateMatrix('eq')" style="margin-left:10px;">生成增广矩阵</button>
-        </div>
-        <div id="eqMatrixContainer"></div>
-        <button class="btn" onclick="calcEq()">求解方程组</button>
-        <div id="eqResult" class="result" style="display:none;"></div>
     </div>
 
     <!-- 第5章：特征值 -->
@@ -383,6 +474,59 @@ function soundSuccess() {
 }
 function soundError() { initAudio(); playTone(150, 'sawtooth', 0.3, 0.1, 80); }
 
+// ==================== 通用数学工具（数值显示 / 矩阵的秩 / 解的符号拼接） ====================
+
+// 把浮点数格式化成人类可读的字符串：整数不带小数点，小数最多 6 位并去掉多余的 0
+function fmtNum(v) {
+    if (!isFinite(v)) return String(v);
+    if (Math.abs(v - Math.round(v)) < 1e-10) return String(Math.round(v));
+    let s = v.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+    return s === '-0' ? '0' : s;
+}
+
+// 把矩阵格式化成 [[1, 2], [3, 4]]，避免浮点误差长尾（如 -0.6666666666666674）
+function fmtMat(M) {
+    return JSON.stringify(M.map(row => row.map(v => Number(fmtNum(v)))));
+}
+
+// 用初等行变换求矩阵的秩（math.js 15.x 已移除 math.rank，故自行实现）
+function matrixRank(M) {
+    const m = M.map(row => row.slice());
+    const rows = m.length, cols = m[0].length, eps = 1e-10;
+    let r = 0;
+    for (let c = 0; c < cols && r < rows; c++) {
+        let piv = r;
+        for (let i = r + 1; i < rows; i++) {
+            if (Math.abs(m[i][c]) > Math.abs(m[piv][c])) piv = i;
+        }
+        if (Math.abs(m[piv][c]) < eps) continue;
+        [m[r], m[piv]] = [m[piv], m[r]];
+        for (let i = r + 1; i < rows; i++) {
+            const factor = m[i][c] / m[r][c];
+            for (let j = c; j < cols; j++) m[i][j] -= factor * m[r][j];
+        }
+        r++;
+    }
+    return r;
+}
+
+// 把常数项与若干「系数 × 未知量」拼成 x1 = 2 - x3 + 3x4 这样的字符串
+function buildExpr(constant, terms) {
+    const eps = 1e-10;
+    let s = Math.abs(constant) < eps ? '' : fmtNum(constant);
+    for (const t of terms) {
+        if (Math.abs(t.coef) < eps) continue;
+        const absC = Math.abs(t.coef);
+        const body = (Math.abs(absC - 1) < eps ? '' : fmtNum(absC)) + t.name;
+        if (s === '') {
+            s = (t.coef < 0 ? '-' : '') + body;
+        } else {
+            s += (t.coef < 0 ? ' - ' : ' + ') + body;
+        }
+    }
+    return s === '' ? '0' : s;
+}
+
 // ==================== 页面逻辑 ====================
 
 function switchTab(num) {
@@ -416,22 +560,47 @@ function generateMatrix(type) {
         }
         container.innerHTML = html;
     } else if (type === 'mat') {
-        const n = parseInt(document.getElementById('matN').value);
+        // 第2章的 A、B 各自读行数、列数，允许不同阶
+        const aRow = parseInt(document.getElementById('matARow').value);
+        const aCol = parseInt(document.getElementById('matACol').value);
+        const bRow = parseInt(document.getElementById('matBRow').value);
+        const bCol = parseInt(document.getElementById('matBCol').value);
         const containerA = document.getElementById('matAContainer');
         const containerB = document.getElementById('matBContainer');
         let htmlA = '', htmlB = '';
-        for (let i = 0; i < n; i++) {
+        for (let i = 0; i < aRow; i++) {
             htmlA += '<div class="matrix-row">';
-            htmlB += '<div class="matrix-row">';
-            for (let j = 0; j < n; j++) {
+            for (let j = 0; j < aCol; j++) {
                 htmlA += `<input type="number" id="matA_${i}_${j}" value="${randVal()}" step="any">`;
-                htmlB += `<input type="number" id="matB_${i}_${j}" value="${randVal()}" step="any">`;
             }
             htmlA += '</div>';
+        }
+        for (let i = 0; i < bRow; i++) {
+            htmlB += '<div class="matrix-row">';
+            for (let j = 0; j < bCol; j++) {
+                htmlB += `<input type="number" id="matB_${i}_${j}" value="${randVal()}" step="any">`;
+            }
             htmlB += '</div>';
         }
-        containerA.innerHTML = '<h4>矩阵 A</h4>' + htmlA;
-        containerB.innerHTML = '<h4>矩阵 B</h4>' + htmlB;
+        containerA.innerHTML = `<h4>矩阵 A（${aRow}×${aCol}）</h4>` + htmlA;
+        containerB.innerHTML = `<h4>矩阵 B（${bRow}×${bCol}）</h4>` + htmlB;
+    } else if (type === 'sys') {
+        // 线性方程组的增广系数：m 行 ×（n+1）列，最后一列是常数项 b
+        const m = parseInt(document.getElementById('sysM').value);
+        const n = parseInt(document.getElementById('sysN').value);
+        const container = document.getElementById('sysContainer');
+        let html = '';
+        for (let i = 0; i < m; i++) {
+            html += '<div class="matrix-row">';
+            for (let j = 0; j <= n; j++) {
+                // 最后一列加个左边距，和系数矩阵分开展示
+                const cls = (j === n) ? ' class="col-b"' : '';
+                html += `<input type="number" id="sys_${i}_${j}" value="${randVal()}" step="any"${cls}>`;
+            }
+            html += '</div>';
+        }
+        container.innerHTML =
+            `<h4>系数与常数项（${m}×${n + 1}，最后一列是 b）</h4>` + html;
     } else if (type === 'vec') {
         const m = parseInt(document.getElementById('vecM').value);
         const n = parseInt(document.getElementById('vecN').value);
@@ -446,17 +615,35 @@ function generateMatrix(type) {
         }
         container.innerHTML = html;
     } else if (type === 'eq') {
+        // 增广矩阵：m 行 ×（n+1）列，最后一列是常数项
+        const m = parseInt(document.getElementById('eqM').value);
         const n = parseInt(document.getElementById('eqN').value);
         const container = document.getElementById('eqMatrixContainer');
         let html = '';
-        for (let i = 0; i < n; i++) {
+        for (let i = 0; i < m; i++) {
             html += '<div class="matrix-row">';
             for (let j = 0; j <= n; j++) {
-                html += `<input type="number" id="eq_${i}_${j}" value="${randVal()}" step="any">`;
+                const cls = (j === n) ? ' class="col-b"' : '';
+                html += `<input type="number" id="eq_${i}_${j}" value="${randVal()}" step="any"${cls}>`;
             }
             html += '</div>';
         }
-        container.innerHTML = html;
+        container.innerHTML =
+            `<h4>增广矩阵（${m}×${n + 1}，最后一列是 b）</h4>` + html;
+    } else if (type === 'ev') {
+        // 第3章：初等变换用的普通矩阵 m×n
+        const m = parseInt(document.getElementById('evM').value);
+        const n = parseInt(document.getElementById('evN').value);
+        const container = document.getElementById('evContainer');
+        let html = '';
+        for (let i = 0; i < m; i++) {
+            html += '<div class="matrix-row">';
+            for (let j = 0; j < n; j++) {
+                html += `<input type="number" id="ev_${i}_${j}" value="${randVal()}" step="any">`;
+            }
+            html += '</div>';
+        }
+        container.innerHTML = `<h4>矩阵 A（${m}×${n}）</h4>` + html;
     } else if (type === 'eig') {
         const n = parseInt(document.getElementById('eigN').value);
         const container = document.getElementById('eigMatrixContainer');
@@ -472,21 +659,27 @@ function generateMatrix(type) {
     }
 }
 
+// 读入第1章的矩阵（det_行_列）
+function readDetMatrix(n) {
+    const matrix = [];
+    for (let i = 0; i < n; i++) {
+        const row = [];
+        for (let j = 0; j < n; j++) {
+            row.push(parseFloat(document.getElementById(`det_${i}_${j}`).value));
+        }
+        matrix.push(row);
+    }
+    return matrix;
+}
+
 function calcDet() {
     const n = parseInt(document.getElementById('detN').value);
     const resultDiv = document.getElementById('detResult');
     let output = '';
     try {
-        let matrix = [];
-        for (let i = 0; i < n; i++) {
-            let row = [];
-            for (let j = 0; j < n; j++) {
-                row.push(parseFloat(document.getElementById(`det_${i}_${j}`).value));
-            }
-            matrix.push(row);
-        }
+        const matrix = readDetMatrix(n);
         const det = math.det(matrix);
-        output = `行列式 det(A) = ${det.toFixed(10)}`;
+        output = `行列式 det(A) = ${fmtNum(det)}`;
         resultDiv.className = 'result success';
         soundSuccess();
     } catch (e) {
@@ -496,6 +689,94 @@ function calcDet() {
     }
     resultDiv.textContent = output;
     resultDiv.style.display = 'block';
+}
+
+// 转置行列式：det(Aᵀ) = det(A)
+// 先求转置矩阵画出来，再分别算 det(Aᵀ) 与 det(A)，两者必然相等
+function calcDetTranspose() {
+    const n = parseInt(document.getElementById('detN').value);
+    const resultDiv = document.getElementById('detResult');
+    try {
+        const A = readDetMatrix(n);
+        const T = math.transpose(A);          // 转置
+        const detA = math.det(A);
+        const detT = math.det(T);
+
+        // 复用第2章的格子画法，把 Aᵀ 画出来（上标用 <sup>，避免字体缺字）
+        showMatrixResult("转置矩阵 A<sup>T</sup> =", T, 'detResult');
+
+        // 再补一行两个行列式，说明它们相等
+        const note = document.createElement('div');
+        note.className = 'result-note';
+        note.innerHTML = `det(A<sup>T</sup>) = ${fmtNum(detT)}　　` +
+                         `det(A) = ${fmtNum(detA)}　　（两者相等）`;
+        resultDiv.appendChild(note);
+    } catch (e) {
+        resultDiv.textContent = "❌ 错误：" + e.message;
+        resultDiv.className = 'result error';
+        resultDiv.style.display = 'block';
+        soundError();
+    }
+}
+
+// 代数余子式：划去第 i 行、第 j 列，剩下的小矩阵的行列式就是余子式 M_ij，
+// 再乘上符号 (-1)^(i+j) 得到代数余子式 A_ij = (-1)^(i+j) × M_ij。
+// 这里按"选一个位置"来算，并把划行划列的中间过程一步步显示出来。
+function calcDetCofactor() {
+    const n = parseInt(document.getElementById('detN').value);
+    const i = parseInt(document.getElementById('cofRow').value);
+    const j = parseInt(document.getElementById('cofCol').value);
+    const resultDiv = document.getElementById('cofResult');
+    try {
+        if (!(i >= 1 && i <= n) || !(j >= 1 && j <= n)) {
+            throw new Error(`行号、列号都要在 1 到 ${n} 之间`);
+        }
+        const A = readDetMatrix(n);
+
+        // 1 阶矩阵划掉唯一元素后什么都不剩，按定义规定 M11 = 1
+        if (n === 1) {
+            resultDiv.innerHTML =
+                `<div class="result-title">第 1 行、第 1 列</div>` +
+                `<div class="result-note">1 阶矩阵划掉这一个元素后是空矩阵，按定义取 ` +
+                `M<sub>11</sub> = 1，所以 A<sub>11</sub> = (−1)<sup>1+1</sup> × 1 = 1。</div>`;
+            resultDiv.className = 'result success';
+            resultDiv.style.display = 'block';
+            soundSuccess();
+            return;
+        }
+
+        // 2. 划去第 i 行、第 j 列，得到 (n-1)×(n-1) 的余子式矩阵
+        const sub = A.filter((_, r) => r !== i - 1)
+                     .map(r => r.filter((_, c) => c !== j - 1));
+        const minor = math.det(sub);              // 余子式 M_ij
+        const sign = ((i + j) % 2 === 0) ? 1 : -1; // 符号 (-1)^(i+j)
+        const cof = sign * minor;                  // 代数余子式 A_ij
+
+        // 3. 依次显示：划行划列的说明 → 剩下的矩阵 → 行列式 → 乘符号
+        let html = `<div class="result-title">① 划去第 ${i} 行、第 ${j} 列，` +
+                   `剩下 ${n - 1} 阶矩阵：</div>`;
+        for (const row of sub) {
+            html += '<div class="matrix-row">';
+            for (const v of row) html += `<div class="matrix-cell">${fmtNum(v)}</div>`;
+            html += '</div>';
+        }
+        html += `<div class="result-note">② 它的行列式就是余子式：` +
+                `M<sub>${i},${j}</sub> = ${fmtNum(minor)}</div>`;
+        html += `<div class="result-note">③ 符号：(−1)<sup>${i}+${j}</sup> = ` +
+                `${sign > 0 ? '+1' : '−1'}</div>`;
+        html += `<div class="result-note">④ 代数余子式：A<sub>${i},${j}</sub> = ` +
+                `${sign > 0 ? '+1' : '−1'} × (${fmtNum(minor)}) = ${fmtNum(cof)}</div>`;
+
+        resultDiv.innerHTML = html;
+        resultDiv.className = 'result success';
+        resultDiv.style.display = 'block';
+        soundSuccess();
+    } catch (e) {
+        resultDiv.textContent = "❌ 错误：" + e.message;
+        resultDiv.className = 'result error';
+        resultDiv.style.display = 'block';
+        soundError();
+    }
 }
 
 function calcInversion() {
@@ -545,39 +826,274 @@ function calcInversion() {
     resultDiv.style.display = 'block';
 }
 
-function calcMat() {
-    const n = parseInt(document.getElementById('matN').value);
-    const resultDiv = document.getElementById('matResult');
-    let output = '';
-    try {
-        let A = [], B = [];
-        for (let i = 0; i < n; i++) {
-            let rowA = [], rowB = [];
-            for (let j = 0; j < n; j++) {
-                rowA.push(parseFloat(document.getElementById(`matA_${i}_${j}`).value));
-                rowB.push(parseFloat(document.getElementById(`matB_${i}_${j}`).value));
-            }
-            A.push(rowA); B.push(rowB);
-        }
-        
-        const sum = math.add(A, B);
-        const sub = math.subtract(A, B);
-        const mul = math.multiply(A, B);
-        const invA = math.inv(A);
+// ==================== 第2章：矩阵运算 ====================
+// 四个按钮各管一种运算。A、B 的阶数各自独立：
+//   加减法要求 A、B 同阶；
+//   乘法要求 A 的列数 = B 的行数；
+//   求逆要求 A 是方阵且行列式不为 0。
+// 结果统一显示成和输入一样的矩阵格子。
 
-        output += "A + B =\n" + JSON.stringify(sum) + "\n\n";
-        output += "A - B =\n" + JSON.stringify(sub) + "\n\n";
-        output += "A × B =\n" + JSON.stringify(mul) + "\n\n";
-        output += "A 的逆矩阵 =\n" + JSON.stringify(invA) + "\n";
+// 读入矩阵 A（aRow×aCol）
+function readMatrixA(aRow, aCol) {
+    const A = [];
+    for (let i = 0; i < aRow; i++) {
+        const row = [];
+        for (let j = 0; j < aCol; j++) {
+            row.push(parseFloat(document.getElementById(`matA_${i}_${j}`).value));
+        }
+        A.push(row);
+    }
+    return A;
+}
+
+// 读入矩阵 B（bRow×bCol）
+function readMatrixB(bRow, bCol) {
+    const B = [];
+    for (let i = 0; i < bRow; i++) {
+        const row = [];
+        for (let j = 0; j < bCol; j++) {
+            row.push(parseFloat(document.getElementById(`matB_${i}_${j}`).value));
+        }
+        B.push(row);
+    }
+    return B;
+}
+
+// 当前界面上 A、B 的阶数
+function currentShapes() {
+    return {
+        aRow: parseInt(document.getElementById('matARow').value),
+        aCol: parseInt(document.getElementById('matACol').value),
+        bRow: parseInt(document.getElementById('matBRow').value),
+        bCol: parseInt(document.getElementById('matBCol').value),
+    };
+}
+
+// 生成一个"标题 + 矩阵格子"的 HTML 片段（便于在一个结果框里放好几个矩阵）
+function matrixHTML(title, M) {
+    let html = `<div class="result-title">${title}（${M.length}×${M[0].length}）</div>`;
+    for (const row of M) {
+        html += '<div class="matrix-row">';
+        for (const v of row) {
+            html += `<div class="matrix-cell">${fmtNum(v)}</div>`;
+        }
+        html += '</div>';
+    }
+    return html;
+}
+
+// 把结果矩阵画成和输入一样的格子（containerId 默认为第2章的结果框）
+function showMatrixResult(title, M, containerId = 'matResult') {
+    const resultDiv = document.getElementById(containerId);
+    resultDiv.innerHTML = matrixHTML(title, M);
+    resultDiv.className = 'result success';
+    resultDiv.style.display = 'block';
+    soundSuccess();
+}
+
+function showMatrixError(msg) {
+    const resultDiv = document.getElementById('matResult');
+    resultDiv.textContent = "❌ 错误：" + msg;
+    resultDiv.className = 'result error';
+    resultDiv.style.display = 'block';
+    soundError();
+}
+
+// A + B（要求同阶）
+function calcMatAdd() {
+    const { aRow, aCol, bRow, bCol } = currentShapes();
+    if (aRow !== bRow || aCol !== bCol) {
+        return showMatrixError(`加减法要求 A、B 同阶。现在 A 是 ${aRow}×${aCol}，` +
+                               `B 是 ${bRow}×${bCol}，阶数不同，不能相加。`);
+    }
+    const A = readMatrixA(aRow, aCol);
+    const B = readMatrixB(bRow, bCol);
+    showMatrixResult("A + B =", math.add(A, B));
+}
+
+// A − B（要求同阶）
+function calcMatSub() {
+    const { aRow, aCol, bRow, bCol } = currentShapes();
+    if (aRow !== bRow || aCol !== bCol) {
+        return showMatrixError(`加减法要求 A、B 同阶。现在 A 是 ${aRow}×${aCol}，` +
+                               `B 是 ${bRow}×${bCol}，阶数不同，不能相减。`);
+    }
+    const A = readMatrixA(aRow, aCol);
+    const B = readMatrixB(bRow, bCol);
+    showMatrixResult("A − B =", math.subtract(A, B));
+}
+
+// A × B（要求 A 的列数 = B 的行数）——直接调用 math.multiply
+function calcMatMul() {
+    const { aRow, aCol, bRow, bCol } = currentShapes();
+    if (aCol !== bRow) {
+        return showMatrixError(`乘法要求 A 的列数等于 B 的行数。现在 A 是 ${aRow}×${aCol}，` +
+                               `B 是 ${bRow}×${bCol}，${aCol} ≠ ${bRow}，不能相乘。`);
+    }
+    const A = readMatrixA(aRow, aCol);
+    const B = readMatrixB(bRow, bCol);
+    showMatrixResult("A × B =", math.multiply(A, B));
+}
+
+// A 的逆（要求 A 是方阵且可逆）
+function calcMatInv() {
+    const { aRow, aCol } = currentShapes();
+    if (aRow !== aCol) {
+        return showMatrixError(`求逆要求 A 是方阵。现在 A 是 ${aRow}×${aCol}，不是方阵。`);
+    }
+    const A = readMatrixA(aRow, aCol);
+    if (Math.abs(math.det(A)) < 1e-12) {
+        return showMatrixError("A 的行列式为 0，不可逆。");
+    }
+    showMatrixResult("A 的逆矩阵 =", math.inv(A));
+}
+
+// 判断 A 是不是对角矩阵（除主对角线外全为 0），并取出主对角线元素
+function calcMatDiagonal() {
+    const { aRow, aCol } = currentShapes();
+    if (aRow !== aCol) {
+        return showMatrixError(`对角矩阵必须是方阵。现在 A 是 ${aRow}×${aCol}。`);
+    }
+    const A = readMatrixA(aRow, aCol);
+
+    const diag = A.map((row, i) => row[i]);      // 主对角线元素
+    let isDiag = true;
+    for (let i = 0; i < aRow; i++) {
+        for (let j = 0; j < aCol; j++) {
+            if (i !== j && Math.abs(A[i][j]) > 1e-10) isDiag = false;  // 非对角元不为 0
+        }
+    }
+
+    const resultDiv = document.getElementById('matResult');
+    let html = matrixHTML("矩阵 A", A);
+    html += `<div class="result-note">主对角线元素：${diag.map(v => fmtNum(v)).join('、')}</div>`;
+    html += `<div class="result-note">结论：${isDiag
+        ? '是对角矩阵（非对角线上的元素全为 0）'
+        : '不是对角矩阵（非对角线上还有不为 0 的元素）'}</div>`;
+    resultDiv.innerHTML = html;
+    resultDiv.className = 'result success';
+    resultDiv.style.display = 'block';
+    soundSuccess();
+}
+
+// 转置矩阵：行列互换
+function calcMatTranspose() {
+    const { aRow, aCol } = currentShapes();
+    const A = readMatrixA(aRow, aCol);
+    showMatrixResult("A 的转置 A<sup>T</sup> =", math.transpose(A));
+}
+
+// 求 A 的代数余子式矩阵（伴随矩阵要用它）
+function cofactorMatrixOf(A) {
+    const n = A.length;
+    const C = [];
+    for (let i = 0; i < n; i++) {
+        const row = [];
+        for (let j = 0; j < n; j++) {
+            let minor;
+            if (n === 1) {
+                minor = 1;                        // 1 阶矩阵按定义 M11 = 1
+            } else {
+                const sub = A.filter((_, r) => r !== i)
+                             .map(r => r.filter((_, c) => c !== j));
+                minor = math.det(sub);
+            }
+            row.push(((i + j) % 2 === 0 ? 1 : -1) * minor);
+        }
+        C.push(row);
+    }
+    return C;
+}
+
+// 伴随矩阵 A* = 代数余子式矩阵的转置，且 A* = |A| · A⁻¹
+function calcMatAdjugate() {
+    const { aRow, aCol } = currentShapes();
+    if (aRow !== aCol) {
+        return showMatrixError(`伴随矩阵要求 A 是方阵。现在 A 是 ${aRow}×${aCol}。`);
+    }
+    const A = readMatrixA(aRow, aCol);
+    const adj = math.transpose(cofactorMatrixOf(A));   // 先求余子式矩阵再转置
+    const detA = math.det(A);
+
+    const resultDiv = document.getElementById('matResult');
+    let html = matrixHTML("伴随矩阵 A*", adj);
+    html += `<div class="result-note">行列式 |A| = ${fmtNum(detA)}</div>`;
+    html += `<div class="result-note">${Math.abs(detA) < 1e-12
+        ? '|A| = 0，A 不可逆，但伴随矩阵 A* 仍然存在。'
+        : '满足 A* = |A| · A⁻¹，所以 A⁻¹ = A* / |A|。'}</div>`;
+    resultDiv.innerHTML = html;
+    resultDiv.className = 'result success';
+    resultDiv.style.display = 'block';
+    soundSuccess();
+}
+
+// 对称矩阵：Aᵀ = A
+function calcMatSymmetric() {
+    const { aRow, aCol } = currentShapes();
+    if (aRow !== aCol) {
+        return showMatrixError(`对称矩阵必须是方阵。现在 A 是 ${aRow}×${aCol}。`);
+    }
+    const A = readMatrixA(aRow, aCol);
+    const T = math.transpose(A);
+    let isSym = true;
+    for (let i = 0; i < aRow; i++) {
+        for (let j = 0; j < aCol; j++) {
+            if (Math.abs(A[i][j] - T[i][j]) > 1e-10) isSym = false;  // 关于对角线不对称
+        }
+    }
+
+    const resultDiv = document.getElementById('matResult');
+    let html = matrixHTML("矩阵 A", A) + matrixHTML("它的转置 A<sup>T</sup>", T);
+    html += `<div class="result-note">结论：${isSym
+        ? '是对称矩阵（Aᵀ = A，关于主对角线对称）'
+        : '不是对称矩阵（Aᵀ ≠ A，有 aᵢⱼ ≠ aⱼᵢ）'}</div>`;
+    resultDiv.innerHTML = html;
+    resultDiv.className = 'result success';
+    resultDiv.style.display = 'block';
+    soundSuccess();
+}
+
+// 线性方程组（矩阵形式）：从增广矩阵里拆出 系数矩阵 A、常数项 b、增广矩阵 [A|b]，
+// 并判断是齐次（b 全为 0）还是非齐次（b 不全为 0）方程组
+function calcSysExtract() {
+    const m = parseInt(document.getElementById('sysM').value);
+    const n = parseInt(document.getElementById('sysN').value);
+    const resultDiv = document.getElementById('sysResult');
+    try {
+        // 读入 m×(n+1) 的增广矩阵
+        const M = [];
+        for (let i = 0; i < m; i++) {
+            const row = [];
+            for (let j = 0; j <= n; j++) {
+                row.push(parseFloat(document.getElementById(`sys_${i}_${j}`).value));
+            }
+            M.push(row);
+        }
+
+        // 拆出系数矩阵 A（前 n 列）与常数项 b（最后一列）
+        const A = M.map(row => row.slice(0, n));
+        const b = M.map(row => [row[n]]);
+
+        // 判断齐次 / 非齐次
+        const allZero = b.every(row => Math.abs(row[0]) < 1e-10);
+
+        let html = matrixHTML("系数矩阵 A", A);
+        html += matrixHTML("常数项 b", b);
+        html += matrixHTML("增广矩阵 [A|b]", M);
+        html += `<div class="result-note">结论：${allZero
+            ? '齐次线性方程组（常数项全为 0）'
+            : '非齐次线性方程组（常数项不全为 0）'}</div>`;
+
+        resultDiv.innerHTML = html;
         resultDiv.className = 'result success';
+        resultDiv.style.display = 'block';
         soundSuccess();
     } catch (e) {
-        output = "❌ 错误：" + e.message;
+        resultDiv.textContent = "❌ 错误：" + e.message;
         resultDiv.className = 'result error';
+        resultDiv.style.display = 'block';
         soundError();
     }
-    resultDiv.textContent = output;
-    resultDiv.style.display = 'block';
 }
 
 function calcVec() {
@@ -594,7 +1110,7 @@ function calcVec() {
             }
             matrix.push(row);
         }
-        const rank = math.rank(matrix);
+        const rank = matrixRank(matrix);
         if (rank === m) {
             output = `矩阵的秩 R(A) = ${rank}，等于向量个数 ${m}。\n👉 结论：向量组线性无关。`;
         } else {
@@ -612,63 +1128,283 @@ function calcVec() {
 }
 
 function calcEq() {
+    const m = parseInt(document.getElementById('eqM').value);
     const n = parseInt(document.getElementById('eqN').value);
     const resultDiv = document.getElementById('eqResult');
     let output = '';
     try {
+        // ---- 构造增广矩阵 M（m 行 n+1 列） ----
         let M = [];
-        for (let i = 0; i < n; i++) {
+        for (let i = 0; i < m; i++) {
             let row = [];
             for (let j = 0; j <= n; j++) {
                 row.push(parseFloat(document.getElementById(`eq_${i}_${j}`).value));
             }
             M.push(row);
         }
-        
-        let mat = M.map(row => [...row]);
-        let row = 0;
-        for (let col = 0; col < n && row < n; col++) {
-            let pivot = row;
-            for (let i = row + 1; i < n; i++) {
-                if (Math.abs(mat[i][col]) > Math.abs(mat[pivot][col])) pivot = i;
-            }
-            if (Math.abs(mat[pivot][col]) < 1e-10) continue;
-            [mat[row], mat[pivot]] = [mat[pivot], mat[row]];
-            for (let i = row + 1; i < n; i++) {
-                let factor = mat[i][col] / mat[row][col];
-                for (let j = col; j <= n; j++) mat[i][j] -= factor * mat[row][j];
-            }
-            row++;
+
+        const eps = 1e-10;
+        const coefMat = M.map(row => row.slice(0, n));   // 系数矩阵
+        const rankA = matrixRank(coefMat);               // 系数矩阵的秩 r(A)
+        const rankAug = matrixRank(M);                   // 增广矩阵的秩 r(A|b)
+
+        output += `系数矩阵的秩 r(A) = ${rankA}\n`;
+        output += `增广矩阵的秩 r(A|b) = ${rankAug}\n\n`;
+
+        // ---- 情形一：r(A) < r(A|b)，方程组无解 ----
+        if (rankAug > rankA) {
+            output += "👉 结论：方程组无解（r(A) < r(A|b)，出现 0 = 非零 的矛盾方程）。";
+            resultDiv.className = 'result success';
+            soundSuccess();
+            resultDiv.textContent = output;
+            resultDiv.style.display = 'block';
+            return;
         }
 
-        let inconsistent = false;
-        for (let i = 0; i < n; i++) {
-            let allZero = true;
-            for (let j = 0; j < n; j++) if (Math.abs(mat[i][j]) > 1e-10) allZero = false;
-            if (allZero && Math.abs(mat[i][n]) > 1e-10) inconsistent = true;
+        // ---- 化增广矩阵为简化行阶梯形（RREF），同时记录主元所在列 ----
+        let mat = M.map(row => row.slice());
+        let r = 0;
+        const pivotCols = [];
+        for (let c = 0; c < n && r < m; c++) {
+            let piv = r;
+            for (let i = r + 1; i < m; i++) {
+                if (Math.abs(mat[i][c]) > Math.abs(mat[piv][c])) piv = i;
+            }
+            if (Math.abs(mat[piv][c]) < eps) continue;   // 这一列全为 0，跳过
+            [mat[r], mat[piv]] = [mat[piv], mat[r]];
+            const p = mat[r][c];
+            for (let j = c; j <= n; j++) mat[r][j] /= p; // 主元化为 1
+            for (let i = 0; i < m; i++) {                // 主元列其余元素化为 0
+                if (i === r) continue;
+                const f = mat[i][c];
+                if (Math.abs(f) < eps) continue;
+                for (let j = c; j <= n; j++) mat[i][j] -= f * mat[r][j];
+            }
+            pivotCols.push(c);
+            r++;
         }
 
-        if (inconsistent) {
-            output = "👉 结论：方程组无解（增广矩阵的秩大于系数矩阵的秩）。";
-        } else {
-            let rank = 0;
-            for (let i = 0; i < n; i++) {
-                let hasNonZero = false;
-                for (let j = 0; j < n; j++) if (Math.abs(mat[i][j]) > 1e-10) hasNonZero = true;
-                if (hasNonZero) rank++;
-            }
-            if (rank === n) {
-                let x = new Array(n).fill(0);
-                for (let i = n - 1; i >= 0; i--) {
-                    let s = mat[i][n];
-                    for (let j = i + 1; j < n; j++) s -= mat[i][j] * x[j];
-                    x[i] = s / mat[i][i];
-                }
-                output = "👉 结论：方程组有唯一解。\n解为：x = [" + x.map(v => v.toFixed(6)).join(', ') + "]";
-            } else {
-                output = "👉 结论：方程组有无穷多解（系数矩阵的秩小于未知数个数 " + n + "）。";
-            }
+        // ---- 情形二：r(A) = r(A|b) = n，唯一解 ----
+        if (pivotCols.length === n) {
+            const x = new Array(n).fill(0);
+            for (let i = 0; i < pivotCols.length; i++) x[pivotCols[i]] = mat[i][n];
+            output += "👉 结论：方程组有唯一解（r(A) = r(A|b) = n）。\n";
+            output += "解为：x = [" + x.map(v => fmtNum(v)).join(', ') + "]";
+            resultDiv.className = 'result success';
+            soundSuccess();
+            resultDiv.textContent = output;
+            resultDiv.style.display = 'block';
+            return;
         }
+
+        // ---- 情形三：r(A) = r(A|b) < n，无穷多解，用自由未知量表示通解 ----
+        const freeCols = [];
+        for (let c = 0; c < n; c++) if (!pivotCols.includes(c)) freeCols.push(c);
+
+        output += `👉 结论：方程组有无穷多解（r(A) = r(A|b) = ${rankA} < 未知数个数 ${n}）。\n`;
+        output += `自由未知量个数 = n - r(A) = ${n - rankA}\n\n`;
+        output += "通解为：\n";
+        for (let i = 0; i < pivotCols.length; i++) {
+            const c = pivotCols[i];
+            const terms = freeCols.map(fc => ({ coef: -mat[i][fc], name: 'x' + (fc + 1) }));
+            output += `x${c + 1} = ${buildExpr(mat[i][n], terms)}\n`;
+        }
+        for (const fc of freeCols) {
+            output += `x${fc + 1} 为自由未知量（可取任意常数）\n`;
+        }
+        resultDiv.className = 'result success';
+        soundSuccess();
+    } catch (e) {
+        output = "❌ 错误：" + e.message;
+        resultDiv.className = 'result error';
+        soundError();
+    }
+    resultDiv.textContent = output;
+    resultDiv.style.display = 'block';
+}
+
+// ==================== 第3章：矩阵的初等变换 ====================
+// 读入第3章的矩阵（ev_行_列）
+function readEvMatrix(m, n) {
+    const A = [];
+    for (let i = 0; i < m; i++) {
+        const row = [];
+        for (let j = 0; j < n; j++) {
+            row.push(parseFloat(document.getElementById(`ev_${i}_${j}`).value));
+        }
+        A.push(row);
+    }
+    return A;
+}
+
+// 用初等行变换化为上三角（行阶梯形）：每列选绝对值最大的当主元，
+// 把它下方的元素全部消成 0，再处理下一列。
+function toUpperTriangular(M) {
+    const A = M.map(r => r.slice());
+    const m = A.length, n = A[0].length, eps = 1e-10;
+    let r = 0;
+    for (let c = 0; c < n && r < m; c++) {
+        let p = r;
+        for (let i = r + 1; i < m; i++) {
+            if (Math.abs(A[i][c]) > Math.abs(A[p][c])) p = i;
+        }
+        if (Math.abs(A[p][c]) < eps) continue;
+        [A[r], A[p]] = [A[p], A[r]];
+        for (let i = r + 1; i < m; i++) {
+            const f = A[i][c] / A[r][c];
+            for (let j = c; j < n; j++) A[i][j] -= f * A[r][j];
+        }
+        r++;
+    }
+    return A;
+}
+
+// 化为下三角：从最后一列往前，把主元上方的元素消成 0
+function toLowerTriangular(M) {
+    const A = M.map(r => r.slice());
+    const m = A.length, n = A[0].length, eps = 1e-10;
+    let r = m - 1;
+    for (let c = n - 1; c >= 0 && r >= 0; c--) {
+        let p = r;
+        for (let i = r - 1; i >= 0; i--) {
+            if (Math.abs(A[i][c]) > Math.abs(A[p][c])) p = i;
+        }
+        if (Math.abs(A[p][c]) < eps) continue;
+        [A[r], A[p]] = [A[p], A[r]];
+        for (let i = r - 1; i >= 0; i--) {
+            const f = A[i][c] / A[r][c];
+            for (let j = 0; j <= c; j++) A[i][j] -= f * A[r][j];
+        }
+        r--;
+    }
+    return A;
+}
+
+// 显示三角形矩阵结果
+function showTriangle(title, A, rank) {
+    const resultDiv = document.getElementById('evResult');
+    let html = matrixHTML(title, A);
+    html += `<div class="result-note">矩阵的秩 R(A) = ${rank}</div>`;
+    resultDiv.innerHTML = html;
+    resultDiv.className = 'result success';
+    resultDiv.style.display = 'block';
+    soundSuccess();
+}
+
+// 化为上三角
+function calcUpperTriangular() {
+    const m = parseInt(document.getElementById('evM').value);
+    const n = parseInt(document.getElementById('evN').value);
+    const A = readEvMatrix(m, n);
+    const U = toUpperTriangular(A);
+    showTriangle("化为上三角", U, matrixRank(A));
+}
+
+// 化为下三角
+function calcLowerTriangular() {
+    const m = parseInt(document.getElementById('evM').value);
+    const n = parseInt(document.getElementById('evN').value);
+    const A = readEvMatrix(m, n);
+    const L = toLowerTriangular(A);
+    showTriangle("化为下三角", L, matrixRank(A));
+}
+
+// 化为行最简形（RREF）：主元化成 1，且主元所在列的其余元素全化为 0。
+// 得到的最简形里，非零行的行数就是矩阵的秩。
+function toRREF(M) {
+    const A = M.map(r => r.slice());
+    const m = A.length, n = A[0].length, eps = 1e-10;
+    let r = 0;
+    for (let c = 0; c < n && r < m; c++) {
+        let p = r;
+        for (let i = r + 1; i < m; i++) {
+            if (Math.abs(A[i][c]) > Math.abs(A[p][c])) p = i;
+        }
+        if (Math.abs(A[p][c]) < eps) continue;
+        [A[r], A[p]] = [A[p], A[r]];
+        const pv = A[r][c];
+        for (let j = c; j < n; j++) A[r][j] /= pv;      // 主元化为 1
+        for (let i = 0; i < m; i++) {                   // 主元列其余元素化为 0
+            if (i === r) continue;
+            const f = A[i][c];
+            if (Math.abs(f) < eps) continue;
+            for (let j = c; j < n; j++) A[i][j] -= f * A[r][j];
+        }
+        r++;
+    }
+    return A;
+}
+
+// 求秩：同时给出原矩阵和它的行最简形
+function calcEvRank() {
+    const m = parseInt(document.getElementById('evM').value);
+    const n = parseInt(document.getElementById('evN').value);
+    const A = readEvMatrix(m, n);
+    const R = toRREF(A);
+    const rank = matrixRank(A);
+
+    // 数一下最简形里非零行的行数，正好等于秩
+    let nonZeroRows = 0;
+    for (const row of R) {
+        if (row.some(v => Math.abs(v) > 1e-10)) nonZeroRows++;
+    }
+
+    const resultDiv = document.getElementById('evResult');
+    let html = matrixHTML("矩阵 A", A);
+    html += matrixHTML("化为行最简形", R);
+    html += `<div class="result-note">矩阵的秩 R(A) = ${rank}` +
+            `（行最简形有 ${nonZeroRows} 个非零行）</div>`;
+    resultDiv.innerHTML = html;
+    resultDiv.className = 'result success';
+    resultDiv.style.display = 'block';
+    soundSuccess();
+}
+
+// 克拉默法则：要求 方程个数 m = 未知数个数 n，且系数行列式 D = |A| ≠ 0。
+// 把 A 的第 j 列换成常数项 b 得到 Aj，则 Dj = |Aj|，x_j = Dj / D。
+// 数据来自第2章“线性方程组（矩阵形式）”的输入框（sys_行_列）。
+function calcCramer() {
+    const m = parseInt(document.getElementById('sysM').value);
+    const n = parseInt(document.getElementById('sysN').value);
+    const resultDiv = document.getElementById('sysResult');
+    let output = '';
+    try {
+        if (m !== n) {
+            throw new Error(`克拉默法则要求方程个数等于未知数个数。现在 m = ${m}、n = ${n}。`);
+        }
+        // 读入 m×(n+1) 的增广矩阵
+        const M = [];
+        for (let i = 0; i < m; i++) {
+            const row = [];
+            for (let j = 0; j <= n; j++) {
+                row.push(parseFloat(document.getElementById(`sys_${i}_${j}`).value));
+            }
+            M.push(row);
+        }
+        const A = M.map(row => row.slice(0, n));      // 系数矩阵
+        const b = M.map(row => row[n]);               // 常数项
+
+        const D = math.det(A);
+        if (Math.abs(D) < 1e-12) {
+            throw new Error("系数行列式 D = |A| = 0，不能用克拉默法则（方程组没有唯一解）。");
+        }
+
+        // 逐个把第 j 列换成 b，求 Dj
+        const Ds = [];
+        for (let j = 0; j < n; j++) {
+            const Aj = A.map((row, i) => {
+                const r = row.slice();
+                r[j] = b[i];
+                return r;
+            });
+            Ds.push(math.det(Aj));
+        }
+
+        output = `系数行列式 D = |A| = ${fmtNum(D)}\n\n`;
+        output += Ds.map((v, j) => `D${j + 1} = ${fmtNum(v)}`).join('\n') + "\n\n";
+        output += Ds.map((v, j) => `x${j + 1} = D${j + 1} / D = ${fmtNum(v)} / ${fmtNum(D)} = ${fmtNum(v / D)}`).join('\n');
+        output += `\n\n解为：x = [${Ds.map(v => fmtNum(v / D)).join(', ')}]`;
+
         resultDiv.className = 'result success';
         soundSuccess();
     } catch (e) {
@@ -700,13 +1436,16 @@ function calcEig() {
             if (typeof val === 'object' && val.re !== undefined) {
                 output += `λ${i+1} = ${val.re.toFixed(6)} + ${val.im.toFixed(6)}i\n`;
             } else {
-                output += `λ${i+1} = ${val.toFixed(6)}\n`;
+                output += `λ${i+1} = ${fmtNum(val)}\n`;
             }
         });
-        
-        output += "\n特征向量：\n";
-        result.vectors.forEach((vec, i) => {
-            output += `v${i+1} = [` + vec.map(v => v.toFixed(4)).join(', ') + "]\n";
+
+        output += "\n对应的特征向量：\n";
+        // math.js 15.x 起该字段为 eigenvectors（旧版为 vectors，已废弃）
+        result.eigenvectors.forEach((item, i) => {
+            // 把 -0.0000 这类负零归一化为 0，避免面板显示 “-0.0000”
+            const comps = item.vector.map(v => (Math.abs(v) < 5e-5 ? 0 : v));
+            output += `v${i+1} = [` + comps.map(v => v.toFixed(4)).join(', ') + "]\n";
         });
 
         resultDiv.className = 'result success';
@@ -723,8 +1462,10 @@ function calcEig() {
 // 初始化
 generateMatrix('det');
 generateMatrix('mat');
-generateMatrix('vec');
+generateMatrix('sys');
+generateMatrix('ev');
 generateMatrix('eq');
+generateMatrix('vec');
 generateMatrix('eig');
 </script>
 
