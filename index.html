@@ -2247,11 +2247,49 @@ function calcQuadraticForm() {
 
         const rankA = matrixRank(A);
 
+        // ---- 由特征值的符号数算正、负惯性指数 ----
+        const eigVals = math.eigs(A).values
+            .map(v => (v && typeof v === 'object' && v.re !== undefined) ? v.re : v)
+            .sort((a, b) => a - b);
+        let posCount = 0, negCount = 0;
+        for (const l of eigVals) {
+            if (l > 1e-9) posCount++;
+            else if (l < -1e-9) negCount++;
+        }
+        const rankByEig = posCount + negCount;
+
+        // 标准形（系数是特征值）与规范形（系数只有 ±1）；零特征值不写，y 的编号按非零项排
+        let k = 0;
+        const stdForm = eigVals.map(l => {
+            if (Math.abs(l) < 1e-12) return '';
+            k++;
+            const sign = l > 0 ? '+' : '−';
+            const abs = Math.abs(l);
+            const cs = Math.abs(abs - 1) < 1e-12 ? '' : fmtNum(abs);
+            return sign + cs + `y${k}²`;
+        }).join('').replace(/^\+/, '') || '0';
+        let normForm = '';
+        for (let i = 0; i < posCount; i++) normForm += (i ? '+' : '') + `y${i + 1}²`;
+        for (let i = 0; i < negCount; i++) normForm += `−y${posCount + i + 1}²`;
+        if (!normForm) normForm = '0';
+
         let html = matrixHTML("二次型的矩阵 A（对称）", A);
         html += `<div class="result-note" style="color:#555;font-size:13px;">` +
                 `平方项系数直接放对角线；交叉项 xᵢxⱼ 的系数对半分给 aᵢⱼ 和 aⱼᵢ</div>`;
         html += `<div class="result-note" style="color:#555;font-size:13px;">` +
                 `二次型的秩 = r(A) = ${rankA}</div>`;
+
+        // ---- 正、负惯性指数 ----
+        html += `<div class="vec-step">正负惯性指数</div>`;
+        html += `<div class="result-note" style="color:#555;font-size:13px;">` +
+                `特征值：${eigVals.map((v, i) => `λ${i + 1} = ${fmtNum(v)}`).join('　')}</div>`;
+        html += `<div class="result-note" style="color:#1e6b3a;font-weight:600;font-size:13px;">` +
+                `正惯性指数 p = ${posCount}（正特征值的个数）　` +
+                `负惯性指数 q = ${negCount}（负特征值的个数）　秩 = p + q = ${rankByEig}</div>`;
+        html += `<div class="result-note" style="color:#555;font-size:13px;">` +
+                `标准形（正交变换）：f = ${stdForm}</div>`;
+        html += `<div class="result-note" style="color:#555;font-size:13px;">` +
+                `规范形：f = ${normForm}</div>`;
         html += `<div class="result-note" style="color:#555;font-size:13px;">` +
                 `验证：xᵀAx = ${expanded}</div>`;
 
