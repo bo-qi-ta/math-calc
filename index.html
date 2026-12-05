@@ -2199,6 +2199,11 @@ function calcQuadraticForm() {
     const resultDiv = document.getElementById('qfResult');
     try {
         const n = parseInt(document.getElementById('qfN').value);
+        if (!(n >= 1 && n <= 10)) throw new Error('变量个数 n 要是 1~10 的整数。');
+        // 变量个数改过但没重新生成时，格子和 n 对不上，先提示一下
+        if (!document.getElementById(`qf_${n - 1}_${n - 1}`)) {
+            throw new Error('系数表和变量个数对不上，请先点“生成系数表”再转换。');
+        }
         const A = [];
         for (let i = 0; i < n; i++) A.push(new Array(n).fill(0));
 
@@ -2434,15 +2439,19 @@ function calcEig() {
 }
 
 // 初始化
-generateMatrix('det');
-generateMatrix('mat');
-generateMatrix('sys');
-generateMatrix('ev');
-generateMatrix('eq');
-generateMatrix('vec');
-generateMatrix('ip');
-generateMatrix('gs');
-generateMatrix('eig');
+generateMatrix('det');      // 第1章
+generateMatrix('mat');      // 第2章：矩阵运算
+generateMatrix('sys');      // 第2章：方程组（拆矩阵 / 克拉默）
+generateMatrix('ev');       // 第3章：初等变换
+generateMatrix('eq');       // 第3章：方程组
+generateMatrix('vec');      // 第4章：向量组
+generateMatrix('rep');      // 第4章：能否线性表示
+generateMatrix('eqv');      // 第4章：两组等价
+generateMatrix('sol');      // 第4章：解的结构
+generateMatrix('ip');       // 第5章：内积
+generateMatrix('gs');       // 第5章：正交化
+generateMatrix('eig');      // 第5章：特征值
+generateMatrix('qf');       // 第5章：二次型
 </script>
 
 <!-- 底部固定的学校 Logo -->
