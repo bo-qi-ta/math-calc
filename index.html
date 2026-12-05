@@ -15,15 +15,14 @@
             --border: #e0e6ed;
         }
 
-        /* 右下角彩蛋按钮 */
-        .easter-egg-btn {
+        .theme-toggle-btn {
             position: fixed;
             bottom: 20px;
             right: 20px;
             width: 80px;
             height: 80px;
             cursor: pointer;
-            opacity: 0.25;
+            opacity: 0.16;
             transition: opacity 0.3s, transform 0.3s;
             z-index: 9999;
             user-select: none;
@@ -31,16 +30,34 @@
             justify-content: center;
             align-items: center;
         }
-        .easter-egg-btn img {
+        .theme-toggle-btn img {
             width: 100%;
             height: 100%;
             object-fit: contain;
             filter: drop-shadow(0 2px 6px rgba(0,0,0,0.2));
         }
-        .easter-egg-btn:hover {
+        .theme-toggle-btn:hover {
             opacity: 1;
             transform: scale(1.2) rotate(10deg);
         }
+        .hint-box {
+            position: fixed;
+            right: 112px;
+            bottom: 44px;
+            padding: 9px 16px;
+            border-radius: 12px;
+            background: rgba(30, 107, 58, 0.92);
+            color: #fff;
+            font-size: 13px;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+            opacity: 0;
+            transform: translateY(6px);
+            transition: opacity 0.35s ease, transform 0.35s ease;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        .hint-box.show { opacity: 1; transform: translateY(0); }
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -238,7 +255,7 @@
 <div class="container">
     <div class="header">
         <h1>📐 线性代数计算器（五章）</h1>
-        <p style="margin: 5px 0 0 0; font-size: 14px; opacity: 0.9;">课程设计 | 姓名：谭力菲 | 学号：2026404030325</p>
+        <p style="margin: 5px 0 0 0; font-size: 14px; opacity: 0.9;">课程设计 | 姓名：谭力菲 | 学号：2026404030325<span style="opacity:0.55; font-size:12px;">　·　v2026.12.05</span></p>
     </div>
 
     <!-- 全局随机数范围设置 -->
@@ -504,8 +521,8 @@ function applyTheme(index) {
     // 1. 换背景图（直接使用 theme.bg，它可能是 url(...) 也可能是 linear-gradient(...)）
     document.documentElement.style.setProperty('--bg-image', theme.bg);
     
-    // 2. 换右下角彩蛋图标
-    const iconImg = document.getElementById('eggIcon');
+    // 2. 换右下角主题切换图标
+    const iconImg = document.getElementById('themeIcon');
     if (iconImg) {
         iconImg.src = theme.icon;
     }
@@ -521,11 +538,19 @@ function applyTheme(index) {
     localStorage.setItem('userThemeIndex', index);
 }
 
-// 点击彩蛋触发切换
-function changeWallpaper() {
-    soundClick(); 
+// 点击按钮触发切换
+function switchTheme() {
+    soundClick();
     currentThemeIndex = (currentThemeIndex + 1) % themeConfig.length;
     applyTheme(currentThemeIndex);
+
+    const toast = document.getElementById('hintBox');
+    if (toast) {
+        toast.textContent = '✨ 隐藏主题 · ' + themeConfig[currentThemeIndex].name;
+        toast.classList.add('show');
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => toast.classList.remove('show'), 2400);
+    }
 }
 
 // 页面加载时，读取上次选的主题
@@ -591,7 +616,8 @@ function soundError() { initAudio(); playTone(150, 'sawtooth', 0.3, 0.1, 80); }
 
 // 把浮点数格式化成人类可读的字符串：整数不带小数点，小数最多 6 位并去掉多余的 0
 function fmtNum(v) {
-    if (!isFinite(v)) return String(v);
+    // 溢出（比如输入 1e308 这种数）时不显示 NaN/Infinity，直接报中文错误
+    if (!isFinite(v)) throw new Error('数字太大，计算时溢出了，请把输入的数字改小一些。');
     if (Math.abs(v - Math.round(v)) < 1e-10) return String(Math.round(v));
     let s = v.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
     return s === '-0' ? '0' : s;
@@ -2022,6 +2048,7 @@ function zhError(e) {
     }
     if (/complex|imaginary/i.test(msg)) return '结果出现复数，本程序只处理实数。';
     if (/convergence|converge|iteration/i.test(msg)) return '数值迭代没有收敛，换一组数据再试。';
+    console.error('[计算失败]', e);
     return '计算没有完成，请检查输入的数字。';
 }
 
@@ -2459,10 +2486,10 @@ generateMatrix('qf');       // 第5章：二次型
     <img src="dgut.png" alt="东莞理工学院">
 </div>
 
-<!-- 彩蛋：右下角小图标，鼠标移上去才显示 -->
-<div onclick="changeWallpaper()" class="easter-egg-btn" title="切换主题">
-    <img src="tu.png" id="eggIcon" alt="彩蛋">
+<div onclick="switchTheme()" class="theme-toggle-btn" title="……">
+    <img src="tu.png" id="themeIcon" alt="">
 </div>
+<div id="hintBox" class="hint-box"></div>
 
 </body>
 </html>
